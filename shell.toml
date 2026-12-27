@@ -1,0 +1,40 @@
+[bar]
+background = "#0b0b0b"
+background-alpha = 0.92
+text = "#ece4d4"
+active = "#d4a85a"
+
+[popups]
+background = "#0f0f0f"
+background-alpha = 0.97
+text = "#dfd5c2"
+border = "hyprland.active-border"
+
+[notifications]
+background = "#0f0f0f"
+background-alpha = 0.97
+text = "#ece4d4"
+border = "hyprland.active-border"
+countdown = "#d4a85a"
+
+[launcher]
+background = "#0f0f0f"
+background-alpha = 0.95
+text = "#dfd5c2"
+border = "hyprland.active-border"
+selected-background = "#3a2f1d"
+selected-text = "#fbf3e0"
+
+[menu]
+background = "#0f0f0f"
+background-alpha = 0.95
+text = "#dfd5c2"
+border = "hyprland.active-border"
+selected-background = "#3a2f1d"
+selected-text = "#fbf3e0"
+
+[lock]
+background = "#0b0b0b"
+background-alpha = 0.9
+text = "#fbf3e0"
+border-active = "hyprland.active-border"

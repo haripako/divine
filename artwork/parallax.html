@@ -1,0 +1,51 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c" width="2560" height="1440"></canvas><script>
+// 3D a partir de una imagen fija y su profundidad. ?formato=<nombre>.<loop|intro>; datos en datos/<nombre>.js
+// Loop de 10 s: en T=0 la cámara está centrada. Intro de 5 s: la figura se materializa y acaba igual que T=0.
+const [nombre,modo]=(new URLSearchParams(location.search).get('formato')||'mascara.loop').split('.');
+document.write('<script src="datos/'+nombre+'.js"><\/script>');
+</script><script>
+const g=c.getContext('webgl2',{preserveDrawingBuffer:true});
+const vs=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
+const fs=`#version 300 es
+precision highp float;uniform sampler2D S,D;uniform float T,I;out vec4 o;
+#define TAU 6.2831853
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+1.7;a*=.5;}return s;}
+void main(){
+ vec2 uv=vec2(gl_FragCoord.x/2560.,1.-gl_FragCoord.y/1440.);float a=TAU*T/10.,lejos=1.-I;
+ vec2 cam=vec2(.022*sin(a),.007*(1.-cos(a)))+vec2(-.05,.012)*lejos*lejos;
+ float zoom=1.035+.012*(1.-cos(a))*.5+.07*lejos*lejos;
+ vec2 base=(uv-vec2(.6,.5))/zoom+vec2(.6,.5),q=base;
+ for(int i=0;i<12;i++)q=mix(q,base+cam*(texture(D,q).r-.55),.6);
+ float z=texture(D,q).r;
+ // el humo y los hilos (lo lejano) ondulan; en T=0 el desplazamiento es nulo
+ vec2 off=vec2(cos(a),sin(a))*.6;
+ vec2 ond=vec2(fb(q*7.+off)-fb(q*7.+vec2(.6,0)),fb(q*7.+9.+off)-fb(q*7.+9.6+vec2(0,0)));
+ q+=ond*.012*(1.-smoothstep(.2,.65,z));
+ vec3 fondo=vec3(15./255.),col=texture(S,q).rgb;
+ float lum=dot(col,vec3(.3,.59,.11));
+ // franja de luz que recorre los brillos una vez por vuelta
+ float x=q.x+q.y*.35,pos=fract(T/10.)*2.2-.5;col+=col*smoothstep(.09,0.,abs(x-pos))*smoothstep(.25,.7,lum)*.65;
+ if(modo_intro){float orden=fb(q*5.)*.55+(1.-z)*.45;float k=I*1.75-.1;float ve=smoothstep(orden-.02,orden+.02,k);
+  float borde=smoothstep(.07,0.,abs(k-orden))*smoothstep(.06,.2,lum)*(1.-smoothstep(.85,1.,I));
+  col=mix(fondo,col,ve)+vec3(1.,.72,.3)*borde*.8;}
+ // polvo de oro en cinco planos; lo cercano tapa lo lejano según la profundidad
+ for(int k=0;k<5;k++){float zp=.15+float(k)*.2,N=26.-float(k)*4.;
+  vec2 p=(uv+cam*(zp-.55)*2.6)*vec2(N*1.78,N);p.y+=fract(T/10.)*float(1+k/2)*N*.0;
+  vec2 c0=floor(p);float r=h(c0+float(k)*31.);if(r<.93)continue;
+  vec2 cen=vec2(h(c0+3.),h(c0+7.))*.5+.25+.16*vec2(sin(a+r*40.),cos(a*(1.+floor(h(c0+5.)*2.))+r*70.));
+  float rad=(.02+.05*h(c0+11.))*(.6+zp);float m=smoothstep(rad,rad*.2,length(p-c0-cen));
+  float ver=step(z,zp+.12);float cerca=smoothstep(.25,.75,uv.x);
+  col+=vec3(1.,.74,.34)*m*ver*(.35+.65*(.5+.5*sin(a*2.+r*90.)))*(.25+.75*cerca)*(.7+2.*lejos);}
+ o=vec4(col+(h(gl_FragCoord.xy)-.5)/255.,1);}`.replace('if(modo_intro)',modo==='intro'?'if(true)':'if(false)');
+const P=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,vs],[g.FRAGMENT_SHADER,fs]]){const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(x));g.attachShader(P,x);}
+g.linkProgram(P);g.useProgram(P);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+function textura(u,src){return new Promise((ok,mal)=>{const im=new Image();im.onerror=mal;im.onload=()=>{g.activeTexture(g.TEXTURE0+u);g.bindTexture(g.TEXTURE_2D,g.createTexture());g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im);
+ for(const p of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,p,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);ok();};im.src=src;});}
+const UT=g.getUniformLocation(P,'T'),UI=g.getUniformLocation(P,'I'),sua=k=>k*k*(3-2*k),cl=k=>Math.max(0,Math.min(1,k));
+window.DURACION=modo==='intro'?5:10;window.FORMATO={nombre:'horizontal',ancho:2560,alto:1440};
+window.render=t=>{const i=modo==='intro';g.uniform1f(UT,((i?t-5:t)%10+10)%10);g.uniform1f(UI,i?sua(cl(t/4.6)):1);g.drawArrays(g.TRIANGLES,0,3);};
+window.LISTO=(async()=>{await textura(0,IMG);await textura(1,PROF);g.uniform1i(g.getUniformLocation(P,'S'),0);g.uniform1i(g.getUniformLocation(P,'D'),1);render(0);})();
+</script></body></html>
